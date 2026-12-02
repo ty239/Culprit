@@ -21,6 +21,7 @@ go build -o kubectl-culprit.exe ./cmd/kubectl-culprit
 
 kubectl-culprit storage-api                      # the chain, symptom to root cause
 kubectl-culprit storage-api -o json              # the diagnosis as JSON
+kubectl-culprit storage-api -o html > r.html     # a report page: what's broken, why, how to fix
 kubectl-culprit storage-api -o snapshot > s.json # only collect the evidence
 kubectl-culprit --from s.json                    # diagnose a saved snapshot, no cluster needed
 ```

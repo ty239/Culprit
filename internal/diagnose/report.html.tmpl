@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.PodName}}: {{.Status}} · Culprit</title>
+<style>
+  :root {
+    --bg: #f5f6f8;
+    --surface: #ffffff;
+    --text: #1b1f24;
+    --muted: #5d6673;
+    --border: #dce0e5;
+    --code-bg: #eef0f3;
+    --red: #b42318;
+    --red-bg: #fdeceb;
+    --amber: #9a5b00;
+    --amber-bg: #fff3dc;
+    --green: #1f7a3a;
+    --green-bg: #e7f5ec;
+    --gray: #4b5563;
+    --gray-bg: #eef0f3;
+    --mono: ui-monospace, SFMono-Regular, "Cascadia Mono", Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #111418;
+      --surface: #1a1e24;
+      --text: #e6e9ed;
+      --muted: #9aa3ae;
+      --border: #2d333b;
+      --code-bg: #252b33;
+      --red: #ff8a80;
+      --red-bg: #3a1d1c;
+      --amber: #f2b84b;
+      --amber-bg: #3a2c12;
+      --green: #6fd08c;
+      --green-bg: #173323;
+      --gray: #b5bdc8;
+      --gray-bg: #262c34;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main { max-width: 960px; margin: 0 auto; padding: 40px 24px 64px; }
+  h1, h2, h3, p { margin: 0; }
+  code {
+    font-family: var(--mono);
+    font-size: 0.9em;
+    background: var(--code-bg);
+    padding: 1px 5px;
+    border-radius: 4px;
+  }
+
+  /* Header */
+  .eyebrow { color: var(--muted); font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; }
+  h1 { font-size: 28px; line-height: 1.25; margin-top: 4px; overflow-wrap: anywhere; }
+  h1 .ns { color: var(--muted); font-weight: 400; }
+  .meta { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-top: 12px; color: var(--muted); font-size: 14px; }
+  .badge { font-weight: 600; font-size: 13px; padding: 3px 10px; border-radius: 999px; }
+  .badge.bad { color: var(--red); background: var(--red-bg); }
+  .badge.ok { color: var(--green); background: var(--green-bg); }
+
+  section { margin-top: 32px; }
+  h2 { font-size: 18px; margin-bottom: 12px; }
+
+  /* Notices */
+  .notice, .healthy { border-radius: 10px; padding: 16px 20px; }
+  .notice { background: var(--amber-bg); color: var(--text); border: 1px solid var(--amber); }
+  .notice h2 { color: var(--amber); margin-bottom: 4px; }
+  .notice ul { margin: 8px 0 0; padding-left: 20px; }
+  .healthy { background: var(--green-bg); border: 1px solid var(--green); }
+  .healthy h2 { color: var(--green); margin-bottom: 4px; }
+
+  /* At a glance */
+  .glance { display: grid; gap: 12px; }
+  .glance-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .glance-cell { padding: 14px 18px; border-left: 1px solid var(--border); }
+  .glance-cell:first-child { border-left: 0; }
+  .glance-cell h3 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin-bottom: 6px; }
+  .glance-cell.broken h3 { color: var(--amber); }
+  .glance-cell.why h3 { color: var(--red); }
+  .glance-cell.how h3 { color: var(--green); }
+  .muted { color: var(--muted); }
+
+  /* Chains */
+  .chain-title { display: flex; gap: 10px; align-items: baseline; }
+  .chain-title span { color: var(--muted); font-size: 14px; font-weight: 400; }
+  .finding {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--gray);
+    border-radius: 10px;
+    padding: 16px 20px;
+    break-inside: avoid;
+  }
+  .finding.symptom { border-left-color: var(--amber); }
+  .finding.rootCause { border-left-color: var(--red); }
+  .finding-head { display: flex; justify-content: space-between; gap: 12px; align-items: center; }
+  .kind { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; padding: 2px 8px; border-radius: 4px; color: var(--gray); background: var(--gray-bg); }
+  .symptom .kind { color: var(--amber); background: var(--amber-bg); }
+  .rootCause .kind { color: var(--red); background: var(--red-bg); }
+  .fid { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+  .summary { font-size: 16px; font-weight: 600; margin-top: 10px; overflow-wrap: anywhere; }
+  .object { font-family: var(--mono); font-size: 13px; color: var(--muted); margin-top: 2px; overflow-wrap: anywhere; }
+
+  .evidence { margin: 14px 0 0; display: grid; gap: 8px; }
+  .evidence div { border-top: 1px solid var(--border); padding-top: 8px; }
+  .evidence dt { font-family: var(--mono); font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+  .evidence dt .eid { color: var(--text); font-weight: 600; margin-right: 6px; }
+  .evidence dd { margin: 2px 0 0; font-family: var(--mono); font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+  .fix { margin-top: 14px; padding: 10px 14px; border-radius: 8px; background: var(--green-bg); }
+  .fix strong { color: var(--green); margin-right: 6px; }
+
+  .link { display: flex; align-items: center; gap: 10px; padding: 6px 0 6px 22px; color: var(--muted); font-size: 13px; }
+  .link::before { content: ""; width: 2px; height: 28px; background: var(--border); }
+  .unfound { margin-top: 12px; padding: 10px 14px; border: 1px dashed var(--border); border-radius: 8px; color: var(--muted); }
+
+  footer { margin-top: 48px; color: var(--muted); font-size: 13px; }
+
+  @media (max-width: 640px) {
+    main { padding: 24px 16px 48px; }
+    .glance-row { grid-template-columns: 1fr; }
+    .glance-cell { border-left: 0; border-top: 1px solid var(--border); }
+    .glance-cell:first-child { border-top: 0; }
+  }
+  @media print {
+    body { background: #fff; }
+    main { padding: 0; }
+  }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <p class="eyebrow">Culprit diagnosis</p>
+  <h1><span class="ns">{{.Namespace}}/</span>{{.PodName}}</h1>
+  <p class="meta">
+    <span class="badge {{.StatusClass}}">{{if .Status}}{{.Status}}{{else}}Unknown{{end}}</span>
+    {{- if .Context}}<span>Context <code>{{.Context}}</code></span>{{end}}
+    {{- if .CollectedAt}}<span>Collected {{.CollectedAt}}</span>{{end}}
+  </p>
+</header>
+
+{{- if .Incomplete}}
+<section class="notice">
+  <h2>The snapshot is incomplete</h2>
+  <p>Some reads failed, so the cause may be in something Culprit couldn't see:</p>
+  <ul>
+    {{- range .Incomplete}}
+    <li>{{.}}</li>
+    {{- end}}
+  </ul>
+</section>
+{{- end}}
+
+{{- if .Healthy}}
+<section class="healthy">
+  <h2>Healthy</h2>
+  <p>The pod is running and ready. Nothing to trace.</p>
+</section>
+{{- end}}
+
+{{- if .Chains}}
+<section>
+  <h2>At a glance</h2>
+  <div class="glance">
+    {{- range .Chains}}
+    <div class="glance-row">
+      <div class="glance-cell broken">
+        <h3>What's broken</h3>
+        <p>{{.Symptom.Summary}}</p>
+      </div>
+      <div class="glance-cell why">
+        <h3>Why</h3>
+        {{- if .Rooted}}
+        <p>{{.Why}}</p>
+        {{- else if .Why}}
+        <p>{{.Why}}</p>
+        <p class="muted">The root cause behind this wasn't found.</p>
+        {{- else}}
+        <p class="muted">Root cause not found.</p>
+        {{- end}}
+      </div>
+      <div class="glance-cell how">
+        <h3>How to fix</h3>
+        {{- if .Fix}}
+        <p>{{code .Fix}}</p>
+        {{- else}}
+        <p class="muted">No fix without a root cause. Check the evidence below.</p>
+        {{- end}}
+      </div>
+    </div>
+    {{- end}}
+  </div>
+</section>
+
+{{- $many := gt (len .Chains) 1}}
+{{- range $i, $c := .Chains}}
+<section>
+  <h2 class="chain-title">How it happened{{if $many}} <span>chain {{inc $i}} of {{len $.Chains}}</span>{{end}}</h2>
+  {{- range $j, $f := $c.Findings}}
+  {{- if $j}}
+  <div class="link" aria-hidden="true">caused by</div>
+  {{- end}}
+  <article class="finding {{$f.Kind}}" id="{{$f.ID}}">
+    <div class="finding-head">
+      <span class="kind">{{$f.Label}}</span>
+      <span class="fid">{{$f.ID}}</span>
+    </div>
+    <p class="summary">{{$f.Summary}}</p>
+    <p class="object">{{$f.Object}}</p>
+    {{- if $f.Evidence}}
+    <dl class="evidence">
+      {{- range $f.Evidence}}
+      <div>
+        <dt><span class="eid">{{.ID}}</span>{{.Source}}</dt>
+        <dd>{{.Value}}</dd>
+      </div>
+      {{- end}}
+    </dl>
+    {{- end}}
+    {{- if $f.Fix}}
+    <div class="fix"><strong>Fix</strong>{{code $f.Fix}}</div>
+    {{- end}}
+  </article>
+  {{- end}}
+  {{- if not $c.Rooted}}
+  <p class="unfound">Root cause not found: the snapshot doesn't say what is behind this.</p>
+  {{- end}}
+</section>
+{{- end}}
+{{- end}}
+
+<footer>
+  Made by kubectl-culprit from a read-only snapshot. Each finding lists the evidence it was read from.
+</footer>
+</main>
+</body>
+</html>
