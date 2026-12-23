@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from "react";
-import { api, type Result } from "./api";
+import { api, type Result, type SavedSnapshot } from "./api";
 import { useCluster } from "./useCluster";
 import { LiveCluster } from "./components/LiveCluster";
 import { SavedSnapshots } from "./components/SavedSnapshots";
@@ -13,9 +13,13 @@ type View =
   | { kind: "error"; title: string; message: string }
   | { kind: "result"; result: Result };
 
+// The last saved snapshot opened, so a reload comes back to it.
+const lastKey = "culprit-ui.last-saved";
+
 export function App() {
   const cluster = useCluster();
   const [view, setView] = useState<View>({ kind: "empty" });
+  const [filter, setFilter] = useState("");
   // Which sidebar item is selected, e.g. "live:default/crash-api".
   const [selected, setSelected] = useState("");
   // Each open() gets a number, so a slow answer can't replace a newer one.
@@ -50,10 +54,12 @@ export function App() {
   );
 
   const openSaved = useCallback(
-    (name: string) =>
-      open(`saved:${name}`, `Diagnosing ${name}.json…`, `Couldn't open ${name}.json`, () =>
+    (name: string) => {
+      localStorage.setItem(lastKey, name);
+      return open(`saved:${name}`, `Diagnosing ${name}.json…`, `Couldn't open ${name}.json`, () =>
         api.saved(name),
-      ),
+      );
+    },
     [open],
   );
 
@@ -65,13 +71,28 @@ export function App() {
     [open],
   );
 
+  // Open in the middle of use: the last saved snapshot looked at, or else
+  // the first broken one, unless something was already picked.
+  const onSavedLoaded = useCallback(
+    (snapshots: SavedSnapshot[]) => {
+      if (latest.current > 0 || snapshots.length === 0) return;
+      const last = localStorage.getItem(lastKey);
+      const pick =
+        snapshots.find((s) => s.name === last) ??
+        snapshots.find((s) => !s.healthy) ??
+        snapshots[0];
+      openSaved(pick.name);
+    },
+    [openSaved],
+  );
+
   return (
     <>
       <header className="top">
         <div className="brand">
           Culprit <span>test bench</span>
         </div>
-        <div className="conn">
+        <div className="conn" role="status">
           <span className={`dot ${cluster.state}`} />
           <span>
             {cluster.state === "checking" && "Checking the cluster…"}
@@ -84,21 +105,45 @@ export function App() {
 
       <div className="layout">
         <aside>
-          <LiveCluster cluster={cluster} selected={selected} onOpen={openLive} />
-          <SavedSnapshots selected={selected} onOpen={openSaved} />
+          <input
+            id="filter"
+            className="field filter"
+            type="search"
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+            placeholder="Filter pods and snapshots"
+            aria-label="Filter pods and snapshots"
+            spellCheck={false}
+          />
+          <LiveCluster cluster={cluster} selected={selected} filter={filter} onOpen={openLive} />
+          <SavedSnapshots
+            selected={selected}
+            filter={filter}
+            onOpen={openSaved}
+            onLoaded={onSavedLoaded}
+          />
           <FileDrop onFile={openFile} />
         </aside>
 
         <main>
-          {view.kind === "empty" && <EmptyState />}
+          {view.kind === "empty" && (
+            <div className="empty">
+              <h1>Pick a pod to diagnose</h1>
+              <p>
+                Choose a pod from the live cluster, a saved snapshot, or drop a file made with{" "}
+                <code>kubectl culprit POD -o snapshot</code>. The page runs the same collect and
+                diagnose steps as the CLI, and only reads from the cluster.
+              </p>
+            </div>
+          )}
           {view.kind === "loading" && (
-            <div className="status">
+            <div className="status" role="status">
               <span className="spinner" />
               <span>{view.text}</span>
             </div>
           )}
           {view.kind === "error" && (
-            <div className="error">
+            <div className="error" role="alert">
               <h2>{view.title}</h2>
               <p>{view.message}</p>
             </div>
@@ -114,29 +159,5 @@ export function App() {
         </main>
       </div>
     </>
-  );
-}
-
-function EmptyState() {
-  return (
-    <div className="empty">
-      <h1>Pick a pod to diagnose</h1>
-      <p>
-        This page runs the same collect and diagnose steps as <code>kubectl culprit</code>,
-        and only reads from the cluster.
-      </p>
-      <ol>
-        <li>
-          <strong>Live cluster</strong>: collects a fresh snapshot of the pod, then diagnoses it.
-        </li>
-        <li>
-          <strong>Saved snapshots</strong>: the test fixtures, diagnosed with no cluster needed.
-        </li>
-        <li>
-          <strong>Snapshot file</strong>: any file made with <code>-o snapshot</code>, or saved
-          from this page.
-        </li>
-      </ol>
-    </div>
   );
 }

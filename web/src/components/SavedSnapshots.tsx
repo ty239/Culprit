@@ -4,11 +4,14 @@ import { Badge } from "./Badge";
 
 interface Props {
   selected: string;
+  filter: string;
   onOpen: (name: string) => void;
+  // onLoaded hands the list up once, so the page can open one at start.
+  onLoaded: (snapshots: SavedSnapshot[]) => void;
 }
 
 // SavedSnapshots lists the snapshot files in the server's --snapshots folder.
-export function SavedSnapshots({ selected, onOpen }: Props) {
+export function SavedSnapshots({ selected, filter, onOpen, onLoaded }: Props) {
   const [snapshots, setSnapshots] = useState<SavedSnapshot[]>([]);
   const [note, setNote] = useState("Loading…");
 
@@ -17,19 +20,22 @@ export function SavedSnapshots({ selected, onOpen }: Props) {
       .snapshots()
       .then((r) => {
         setSnapshots(r.snapshots);
+        onLoaded(r.snapshots);
         if (r.snapshots.length > 0) setNote("");
         else if (r.dir) setNote(`No snapshots in ${r.dir}`);
-        else setNote("No snapshot folder set (start culprit-ui with --snapshots DIR).");
+        else setNote("No snapshot folder set. Start culprit-ui with --snapshots DIR.");
       })
       .catch((err: Error) => setNote(err.message));
-  }, []);
+  }, [onLoaded]);
+
+  const shown = snapshots.filter((s) => matches(s.name, filter));
 
   return (
     <section>
       <h2>Saved snapshots</h2>
-      {snapshots.length > 0 && (
+      {shown.length > 0 && (
         <ul className="list">
-          {snapshots.map((s) => {
+          {shown.map((s) => {
             const key = `saved:${s.name}`;
             return (
               <li key={s.name}>
@@ -46,7 +52,14 @@ export function SavedSnapshots({ selected, onOpen }: Props) {
           })}
         </ul>
       )}
+      {snapshots.length > 0 && shown.length === 0 && (
+        <p className="hint">No saved snapshot matches “{filter}”.</p>
+      )}
       {note && <p className="hint">{note}</p>}
     </section>
   );
+}
+
+export function matches(name: string, filter: string) {
+  return name.toLowerCase().includes(filter.trim().toLowerCase());
 }

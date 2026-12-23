@@ -2,16 +2,20 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { api, type PodSummary } from "../api";
 import type { Cluster } from "../useCluster";
 import { Badge } from "./Badge";
+import { matches } from "./SavedSnapshots";
 
 interface Props {
   cluster: Cluster;
   selected: string;
+  filter: string;
   onOpen: (namespace: string, pod: string) => void;
 }
 
+const nsKey = "culprit-ui.namespace";
+
 // LiveCluster lists the pods of one namespace in the live cluster.
-export function LiveCluster({ cluster, selected, onOpen }: Props) {
-  const [namespace, setNamespace] = useState("");
+export function LiveCluster({ cluster, selected, filter, onOpen }: Props) {
+  const [namespace, setNamespace] = useState(() => localStorage.getItem(nsKey) ?? "");
   const [listed, setListed] = useState(""); // the namespace the list is for
   const [pods, setPods] = useState<PodSummary[] | null>(null);
   const [note, setNote] = useState("");
@@ -23,10 +27,11 @@ export function LiveCluster({ cluster, selected, onOpen }: Props) {
       const r = await api.pods(ns);
       setNamespace(r.namespace);
       setListed(r.namespace);
+      localStorage.setItem(nsKey, r.namespace);
       setPods(r.pods);
       setNote(
         r.pods.length === 0
-          ? `No pods in “${r.namespace}”. To create the test pods: kubectl apply -f broken-pods.yaml`
+          ? `No pods in ${r.namespace}. Create the test pods with kubectl apply -f broken-pods.yaml`
           : "",
       );
     } catch (err) {
@@ -35,7 +40,7 @@ export function LiveCluster({ cluster, selected, onOpen }: Props) {
   }, []);
 
   // List pods each time the cluster comes up, in the namespace already
-  // typed or else the kubeconfig's. `namespace` is left out of the
+  // chosen or else the kubeconfig's. `namespace` is left out of the
   // dependencies on purpose: typing shouldn't list, only (re)connecting.
   const defaultNamespace = cluster.info?.namespace ?? "";
   useEffect(() => {
@@ -46,6 +51,8 @@ export function LiveCluster({ cluster, selected, onOpen }: Props) {
     e.preventDefault();
     list(namespace.trim());
   };
+
+  const shown = pods?.filter((p) => matches(p.name, filter)) ?? [];
 
   return (
     <section>
@@ -80,9 +87,11 @@ export function LiveCluster({ cluster, selected, onOpen }: Props) {
         <>
           <form className="ns" onSubmit={submit}>
             <input
+              id="namespace"
+              className="field"
               value={namespace}
               onChange={(e) => setNamespace(e.target.value)}
-              placeholder="namespace"
+              placeholder="Namespace"
               aria-label="Namespace"
               spellCheck={false}
             />
@@ -90,9 +99,9 @@ export function LiveCluster({ cluster, selected, onOpen }: Props) {
               List
             </button>
           </form>
-          {pods && pods.length > 0 && (
+          {shown.length > 0 && (
             <ul className="list">
-              {pods.map((p) => {
+              {shown.map((p) => {
                 const key = `live:${listed}/${p.name}`;
                 return (
                   <li key={p.name}>
@@ -108,6 +117,9 @@ export function LiveCluster({ cluster, selected, onOpen }: Props) {
                 );
               })}
             </ul>
+          )}
+          {pods && pods.length > 0 && shown.length === 0 && (
+            <p className="hint">No pod matches “{filter}”.</p>
           )}
           {note && <p className="hint">{note}</p>}
         </>

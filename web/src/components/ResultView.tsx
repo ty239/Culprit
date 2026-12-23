@@ -1,10 +1,10 @@
-import { useState } from "react";
-import type { Result } from "../api";
+import { useState, type ReactNode } from "react";
+import type { Diagnosis, Finding, Result } from "../api";
 import { Badge } from "./Badge";
 
 const tabs = [
   { id: "report", label: "Report" },
-  { id: "chain", label: "Chain (text)" },
+  { id: "chain", label: "Chain as text" },
   { id: "diagnosis", label: "Diagnosis JSON" },
   { id: "snapshot", label: "Snapshot JSON" },
 ] as const;
@@ -15,62 +15,87 @@ interface Props {
   onCollectAgain: () => void;
 }
 
-// ResultView shows one diagnosis in every form the CLI can print it.
+// ResultView leads with the finding, draws each chain as steps, then gives
+// the diagnosis in every form the CLI can print it.
 export function ResultView({ result, onCollectAgain }: Props) {
   const [tab, setTab] = useState<Tab>("report");
   const d = result.diagnosis;
-
+  const chains = splitChains(d.findings);
   const source = {
-    live: `Live · ${result.label}`,
-    saved: `Saved snapshot · ${result.label}`,
-    file: `File · ${result.label}`,
+    live: `Live from ${result.label}`,
+    saved: `Saved snapshot ${result.label}`,
+    file: `File ${result.label}`,
   }[result.source];
+  const failed = d.incomplete?.length ?? 0;
 
   return (
-    <div>
-      <div className="vhead">
-        <div>
-          <div className="eyebrow">{source}</div>
-          <h1>
-            <span className="nsname">{d.namespace}/</span>
-            {d.podName}
-          </h1>
-        </div>
+    <div className="result">
+      <div className="where">
+        <strong>
+          {d.namespace}/{d.podName}
+        </strong>
         <Badge status={d.status} healthy={d.healthy} big />
-        <div className="actions">
-          {result.source === "live" && (
-            <button className="btn" onClick={onCollectAgain}>
-              Collect again
-            </button>
-          )}
-          <button
-            className="btn"
-            title="Diagnose it later with kubectl culprit --from FILE"
-            onClick={() =>
-              download(
-                `${d.podName}.snapshot.json`,
-                "application/json",
-                JSON.stringify(result.snapshot, null, 2) + "\n",
-              )
-            }
-          >
-            Save snapshot
-          </button>
-          <button
-            className="btn"
-            onClick={() => download(`${d.podName}.report.html`, "text/html", result.report)}
-          >
-            Save report
-          </button>
-        </div>
+        <span>{source}</span>
       </div>
 
-      <Stats result={result} />
+      <Headline d={d} chains={chains} />
+
+      {chains.length > 0 && (
+        <div className="chains">
+          {chains.map((chain) => (
+            <Chain key={chain[0].id} chain={chain} />
+          ))}
+        </div>
+      )}
+
+      <div className="meta">
+        <span>
+          {d.findings.length} {d.findings.length === 1 ? "finding" : "findings"} backed by{" "}
+          {d.evidence.length} evidence {d.evidence.length === 1 ? "record" : "records"}
+        </span>
+        {result.snapshot.collectedAt && (
+          <span>Collected {new Date(result.snapshot.collectedAt).toLocaleString()}</span>
+        )}
+        {failed > 0 && (
+          <span className="warn">
+            {failed} {failed === 1 ? "read" : "reads"} failed, so the cause may be in what
+            couldn't be read
+          </span>
+        )}
+      </div>
+
+      <div className="actions">
+        {result.source === "live" && (
+          <button className="btn dark" onClick={onCollectAgain}>
+            Collect again
+          </button>
+        )}
+        <button
+          className="btn"
+          title="Diagnose it later with kubectl culprit --from FILE"
+          onClick={() =>
+            download(
+              `${d.podName}.snapshot.json`,
+              "application/json",
+              JSON.stringify(result.snapshot, null, 2) + "\n",
+            )
+          }
+        >
+          Save snapshot
+        </button>
+        <button
+          className="btn"
+          onClick={() => download(`${d.podName}.report.html`, "text/html", result.report)}
+        >
+          Save report
+        </button>
+      </div>
 
       <div className="tabs" role="tablist">
         {tabs.map((t) => (
           <button
             key={t.id}
+            id={`tab-${t.id}`}
             className="tab"
             role="tab"
             aria-selected={tab === t.id}
@@ -81,8 +106,8 @@ export function ResultView({ result, onCollectAgain }: Props) {
         ))}
       </div>
 
-      <div className="panel">
-        {/* The report is the CLI's own -o html page. sandbox: it runs no scripts. */}
+      <div className="panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
+        {/* The CLI's own -o html page. sandbox: it runs no scripts. */}
         {tab === "report" && <iframe sandbox="" title="Diagnosis report" srcDoc={result.report} />}
         {tab === "chain" && <pre>{result.text}</pre>}
         {tab === "diagnosis" && <pre>{JSON.stringify(d, null, 2)}</pre>}
@@ -92,42 +117,85 @@ export function ResultView({ result, onCollectAgain }: Props) {
   );
 }
 
-// Stats is the one-line summary that tells at a glance whether a rule fired.
-function Stats({ result }: { result: Result }) {
-  const d = result.diagnosis;
-  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-  const stats: [string, string][] = [];
+// Headline states the finding: the root cause when there is one.
+function Headline({ d, chains }: { d: Diagnosis; chains: Finding[][] }) {
+  let title: ReactNode;
+  let sub: ReactNode = null;
+  const roots = d.findings.filter((f) => f.kind === "rootCause");
 
   if (d.healthy) {
-    stats.push(["Healthy: nothing to trace", "ok"]);
+    title = "Healthy: nothing to trace";
+    sub = "The pod is running and ready, so no rule had anything to explain.";
+  } else if (roots.length === 1) {
+    title = roots[0].summary;
+    sub = `Root cause of: ${chains.find((c) => c.includes(roots[0]))?.[0].summary ?? ""}`;
+  } else if (roots.length > 1) {
+    title = `${roots.length} root causes found`;
+    sub = roots.map((r) => r.summary).join(" · ");
   } else {
-    const chains = d.findings.filter((f) => f.kind === "symptom").length;
-    stats.push([plural(chains, "chain", "chains"), ""]);
-    stats.push([plural(d.findings.length, "finding", "findings"), ""]);
-    stats.push(
-      d.rootCauses.length > 0
-        ? [plural(d.rootCauses.length, "root cause found", "root causes found"), "ok"]
-        : ["No root cause found", "bad"],
-    );
-  }
-  stats.push([plural(d.evidence.length, "evidence record", "evidence records"), ""]);
-  const failed = d.incomplete?.length ?? 0;
-  if (failed > 0) {
-    stats.push([`${plural(failed, "read", "reads")} failed: diagnosis may be incomplete`, "warn"]);
-  }
-  if (result.snapshot.collectedAt) {
-    stats.push([`Collected ${new Date(result.snapshot.collectedAt).toLocaleString()}`, ""]);
+    title = "No root cause found";
+    const deepest = chains[0]?.[chains[0].length - 1];
+    sub = deepest
+      ? `The trail ends at: ${deepest.summary}. The snapshot doesn't say what's behind it.`
+      : null;
   }
 
   return (
-    <div className="stats">
-      {stats.map(([text, tone]) => (
-        <span key={text} className={`stat ${tone}`}>
-          {text}
-        </span>
+    <>
+      <h1>{title}</h1>
+      {sub && <p className="sub">{sub}</p>}
+    </>
+  );
+}
+
+function Chain({ chain }: { chain: Finding[] }) {
+  const last = chain[chain.length - 1];
+  const open = last.kind !== "rootCause";
+  return (
+    <div className="chain">
+      {chain.map((f) => (
+        <div key={f.id} className={`step${f.kind === "rootCause" ? " root" : ""}`}>
+          <div className="kind">{kindLabel(f.kind)}</div>
+          <div className="obj">{f.object}</div>
+          <p>{f.summary}</p>
+          {f.fix && <div className="fix">Fix: {codeSpans(f.fix)}</div>}
+        </div>
       ))}
+      {open && (
+        <div className="step open">
+          <div className="kind">Root cause</div>
+          <p>Not found in this snapshot</p>
+        </div>
+      )}
     </div>
   );
+}
+
+// splitChains turns the flat findings list into chains, each starting at
+// its symptom (the order diagnose writes them in).
+function splitChains(findings: Finding[]): Finding[][] {
+  const chains: Finding[][] = [];
+  for (const f of findings) {
+    if (f.kind === "symptom" || chains.length === 0) chains.push([]);
+    chains[chains.length - 1].push(f);
+  }
+  return chains;
+}
+
+function kindLabel(kind: Finding["kind"]) {
+  return { symptom: "Symptom", cause: "Cause", rootCause: "Root cause" }[kind];
+}
+
+// codeSpans shows the parts of a fix between backticks as code, as the
+// CLI's report does.
+function codeSpans(text: string): ReactNode[] {
+  return text
+    .split("`")
+    .map((part, i, parts) => {
+      if (i % 2 === 0) return part;
+      // An opening backtick that is never closed stays as written.
+      return i < parts.length - 1 ? <code key={i}>{part}</code> : "`" + part;
+    });
 }
 
 function download(name: string, type: string, text: string) {
