@@ -31,6 +31,24 @@ With `kubectl-culprit` on your `PATH`, it also runs as `kubectl culprit POD`.
 It works in two steps: **collect** reads the pod and everything it depends on into a snapshot
 (read-only), then **diagnose** follows the chain using only that snapshot.
 
+## Test bench (web UI)
+
+`culprit-ui` is a local page for trying Culprit: pick a pod in the live cluster, one of the
+saved test snapshots, or drop a snapshot file, and see the report, the chain, and the raw JSON.
+It listens on `127.0.0.1` only and, like the CLI, only reads from the cluster.
+
+```powershell
+cd web; npm install; npm run build; cd ..   # builds the React app into internal/ui/dist/app
+go build -o culprit-ui.exe ./cmd/culprit-ui  # embeds it in the binary
+culprit-ui                                   # http://127.0.0.1:8080
+```
+
+It takes the same cluster flags as kubectl (`--context`, `-n`, ...), plus `--port` and
+`--snapshots DIR` (default `internal/diagnose/testdata`).
+
+To work on the page with hot reload, keep `culprit-ui` running and run `npm run dev` in `web/`:
+Vite serves the page and sends `/api` to port 8080.
+
 ## Docs
 
 | Document | Description |

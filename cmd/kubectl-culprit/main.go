@@ -109,14 +109,11 @@ func readSnapshot(path string) (*snapshot.Snapshot, error) {
 	if err != nil {
 		return nil, err
 	}
-	var snap snapshot.Snapshot
-	if err := json.Unmarshal(b, &snap); err != nil {
-		return nil, fmt.Errorf("%s is not a snapshot: %w", path, err)
+	snap, err := snapshot.Parse(b)
+	if err != nil {
+		return nil, fmt.Errorf("%s is %w", path, err)
 	}
-	if snap.Pod == nil {
-		return nil, fmt.Errorf("%s is not a snapshot: it has no pod", path)
-	}
-	return &snap, nil
+	return snap, nil
 }
 
 func writeJSON(cmd *cobra.Command, v any) error {
