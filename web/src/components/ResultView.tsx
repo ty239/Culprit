@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useState, type KeyboardEvent, type ReactNode } from "react";
 import type { Diagnosis, Finding, Result } from "../api";
 import { Badge } from "./Badge";
 
@@ -27,6 +27,24 @@ export function ResultView({ result, onCollectAgain }: Props) {
     file: `File ${result.label}`,
   }[result.source];
   const failed = d.incomplete?.length ?? 0;
+
+  // ← → (and Home, End) switch tabs, as in the WAI-ARIA tabs pattern. Only
+  // the open tab is in the Tab order, so Tab jumps straight to the panel.
+  const onTabKey = (e: KeyboardEvent<HTMLButtonElement>) => {
+    const i = tabs.findIndex((t) => t.id === tab);
+    const jumps: Record<string, number> = {
+      ArrowRight: i + 1,
+      ArrowLeft: i - 1,
+      Home: 0,
+      End: tabs.length - 1,
+    };
+    const next = jumps[e.key];
+    if (next === undefined) return;
+    e.preventDefault();
+    const t = tabs[(next + tabs.length) % tabs.length];
+    setTab(t.id);
+    document.getElementById(`tab-${t.id}`)?.focus();
+  };
 
   return (
     <div className="result">
@@ -95,7 +113,7 @@ export function ResultView({ result, onCollectAgain }: Props) {
         </button>
       </div>
 
-      <div className="tabs" role="tablist">
+      <div className="tabs" role="tablist" aria-label="Ways to view the diagnosis">
         {tabs.map((t) => (
           <button
             key={t.id}
@@ -104,6 +122,8 @@ export function ResultView({ result, onCollectAgain }: Props) {
             role="tab"
             aria-selected={tab === t.id}
             aria-controls="result-panel"
+            tabIndex={tab === t.id ? 0 : -1}
+            onKeyDown={onTabKey}
             onClick={() => setTab(t.id)}
           >
             {t.label}

@@ -173,6 +173,21 @@ input.field:focus-visible { outline-offset: -1px; }
 .drop:hover, .drop.over { border-color: var(--ink); color: var(--ink); background: var(--panel); }
 .drop:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
 
+/* The list of keyboard keys at the bottom of the sidebar. */
+.keys { margin: 0 8px; color: var(--slate); font-size: 13px; line-height: 2; }
+kbd {
+  display: inline-block;
+  min-width: 22px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  background: var(--panel);
+  color: var(--ink);
+  font: 12px/18px var(--sans);
+  text-align: center;
+}
+
 .offline { margin: 0 4px; padding: 12px 14px; border-radius: 10px; background: var(--panel); font-size: 14px; }
 .offline p + p { margin-top: 6px; }
 .offline .err { color: var(--slate); font-size: 13px; overflow-wrap: anywhere; }
