@@ -88,23 +88,29 @@ export function App() {
 
   return (
     <>
+      <a className="skip" href="#main">
+        Skip to the diagnosis
+      </a>
       <header className="top">
         <div className="brand">
           Culprit <span>test bench</span>
         </div>
-        <div className="conn" role="status">
-          <span className={`dot ${cluster.state}`} />
+        <output className="conn">
+          <span className={`dot ${cluster.state}`} aria-hidden="true" />
           <span>
             {cluster.state === "checking" && "Checking the cluster…"}
             {cluster.state === "off" && "Cluster offline"}
             {cluster.state === "on" &&
               `${cluster.info?.context} · Kubernetes ${cluster.info?.version}`}
           </span>
-        </div>
+        </output>
       </header>
 
       <div className="layout">
-        <aside>
+        <nav className="side" aria-label="Pods and snapshots">
+          <label htmlFor="filter" className="sr-only">
+            Filter pods and snapshots
+          </label>
           <input
             id="filter"
             className="field filter"
@@ -112,7 +118,6 @@ export function App() {
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
             placeholder="Filter pods and snapshots"
-            aria-label="Filter pods and snapshots"
             spellCheck={false}
           />
           <LiveCluster cluster={cluster} selected={selected} filter={filter} onOpen={openLive} />
@@ -123,9 +128,12 @@ export function App() {
             onLoaded={onSavedLoaded}
           />
           <FileDrop onFile={openFile} />
-        </aside>
+        </nav>
 
-        <main>
+        {/* tabIndex -1: the skip link can move focus here. */}
+        <main id="main" tabIndex={-1}>
+          {/* Read out when a diagnosis loads, without moving focus. */}
+          <output className="sr-only">{announcement(view)}</output>
           {view.kind === "empty" && (
             <div className="empty">
               <h1>Pick a pod to diagnose</h1>
@@ -137,8 +145,8 @@ export function App() {
             </div>
           )}
           {view.kind === "loading" && (
-            <div className="status" role="status">
-              <span className="spinner" />
+            <div className="status">
+              <span className="spinner" aria-hidden="true" />
               <span>{view.text}</span>
             </div>
           )}
@@ -160,4 +168,20 @@ export function App() {
       </div>
     </>
   );
+}
+
+// announcement is what a screen reader hears when the main area changes.
+function announcement(view: View): string {
+  switch (view.kind) {
+    case "loading":
+      return view.text;
+    case "result": {
+      const d = view.result.diagnosis;
+      const root = d.findings.find((f) => f.kind === "rootCause");
+      const finding = d.healthy ? "healthy" : root ? `root cause: ${root.summary}` : "no root cause found";
+      return `${d.podName}, ${d.status}, ${finding}`;
+    }
+    default:
+      return ""; // errors use role="alert", which is read on its own
+  }
 }

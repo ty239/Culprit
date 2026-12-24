@@ -16,21 +16,36 @@ export function useCluster(): Cluster {
   const [state, setState] = useState<ClusterState>("checking");
   const [info, setInfo] = useState<ClusterInfo | null>(null);
 
-  const check = useCallback(async () => {
-    setState("checking");
-    try {
-      const c = await api.cluster();
-      setInfo(c);
-      setState(c.connected ? "on" : "off");
-    } catch (err) {
-      setInfo({ connected: false, error: (err as Error).message });
-      setState("off");
-    }
+  const apply = useCallback((r: Answer) => {
+    setInfo(r.info);
+    setState(r.info.connected ? "on" : "off");
   }, []);
 
   useEffect(() => {
-    check();
-  }, [check]);
+    let live = true; // ignore an answer that arrives after unmount
+    askCluster().then((r) => live && apply(r));
+    return () => {
+      live = false;
+    };
+  }, [apply]);
+
+  const check = useCallback(() => {
+    setState("checking");
+    askCluster().then(apply);
+  }, [apply]);
 
   return { state, info, check };
+}
+
+interface Answer {
+  info: ClusterInfo;
+}
+
+// askCluster never rejects: a failed request means the cluster is offline.
+async function askCluster(): Promise<Answer> {
+  try {
+    return { info: await api.cluster() };
+  } catch (err) {
+    return { info: { connected: false, error: (err as Error).message } };
+  }
 }

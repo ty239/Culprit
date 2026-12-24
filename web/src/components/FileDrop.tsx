@@ -35,14 +35,15 @@ export function FileDrop({ onFile }: Props) {
   }, [onFile]);
 
   return (
-    <section>
-      <h2>Snapshot file</h2>
+    <section aria-labelledby="file-heading">
+      <h2 id="file-heading">Snapshot file</h2>
       <label className={`drop${over ? " over" : ""}`}>
         Drop a snapshot <code>.json</code> here, or click to choose one.
         <input
+          id="snapshot-file"
           type="file"
           accept=".json,application/json"
-          hidden
+          className="sr-only"
           onChange={(e) => {
             const file = e.target.files?.[0];
             if (file) onFile(file);

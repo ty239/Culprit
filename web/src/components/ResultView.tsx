@@ -42,8 +42,12 @@ export function ResultView({ result, onCollectAgain }: Props) {
 
       {chains.length > 0 && (
         <div className="chains">
-          {chains.map((chain) => (
-            <Chain key={chain[0].id} chain={chain} />
+          {chains.map((chain, i) => (
+            <Chain
+              key={chain[0].id}
+              chain={chain}
+              label={chains.length > 1 ? `Chain ${i + 1} of ${chains.length}` : "How it happened"}
+            />
           ))}
         </div>
       )}
@@ -99,6 +103,7 @@ export function ResultView({ result, onCollectAgain }: Props) {
             className="tab"
             role="tab"
             aria-selected={tab === t.id}
+            aria-controls="result-panel"
             onClick={() => setTab(t.id)}
           >
             {t.label}
@@ -106,7 +111,15 @@ export function ResultView({ result, onCollectAgain }: Props) {
         ))}
       </div>
 
-      <div className="panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
+      {/* The panel takes focus (the WAI-ARIA tabs pattern), and for the text
+          tabs it is the part that scrolls, so arrow keys scroll it. */}
+      <div
+        id="result-panel"
+        className={`panel${tab === "report" ? "" : " text"}`}
+        role="tabpanel"
+        aria-labelledby={`tab-${tab}`}
+        tabIndex={0}
+      >
         {/* The CLI's own -o html page. sandbox: it runs no scripts. */}
         {tab === "report" && <iframe sandbox="" title="Diagnosis report" srcDoc={result.report} />}
         {tab === "chain" && <pre>{result.text}</pre>}
@@ -148,26 +161,29 @@ function Headline({ d, chains }: { d: Diagnosis; chains: Finding[][] }) {
   );
 }
 
-function Chain({ chain }: { chain: Finding[] }) {
+// Chain is an ordered list, so a screen reader announces "1 of 3" and reads
+// the steps in order; the arrows between them are drawn by CSS and hidden
+// from it.
+function Chain({ chain, label }: { chain: Finding[]; label: string }) {
   const last = chain[chain.length - 1];
   const open = last.kind !== "rootCause";
   return (
-    <div className="chain">
+    <ol className="chain" aria-label={label}>
       {chain.map((f) => (
-        <div key={f.id} className={`step${f.kind === "rootCause" ? " root" : ""}`}>
+        <li key={f.id} className={`step${f.kind === "rootCause" ? " root" : ""}`}>
           <div className="kind">{kindLabel(f.kind)}</div>
           <div className="obj">{f.object}</div>
           <p>{f.summary}</p>
           {f.fix && <div className="fix">Fix: {codeSpans(f.fix)}</div>}
-        </div>
+        </li>
       ))}
       {open && (
-        <div className="step open">
+        <li className="step open">
           <div className="kind">Root cause</div>
           <p>Not found in this snapshot</p>
-        </div>
+        </li>
       )}
-    </div>
+    </ol>
   );
 }
 

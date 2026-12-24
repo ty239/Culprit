@@ -31,16 +31,19 @@ export function SavedSnapshots({ selected, filter, onOpen, onLoaded }: Props) {
   const shown = snapshots.filter((s) => matches(s.name, filter));
 
   return (
-    <section>
-      <h2>Saved snapshots</h2>
+    <section aria-labelledby="saved-heading">
+      <h2 id="saved-heading">Saved snapshots</h2>
       {shown.length > 0 && (
-        <ul className="list">
+        <ul className="list" aria-label="Saved snapshots">
           {shown.map((s) => {
             const key = `saved:${s.name}`;
             return (
               <li key={s.name}>
                 <button
                   className={`item${selected === key ? " active" : ""}`}
+                  data-nav="saved"
+                  aria-current={selected === key ? "true" : undefined}
+                  aria-label={`${s.name}, ${s.status}`}
                   title={`${s.name}.json`}
                   onClick={() => onOpen(s.name)}
                 >

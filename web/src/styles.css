@@ -1,23 +1,22 @@
-/* White ground, near-black ink, slate for secondary text, and one warm
-   yellow used only behind the key fact: the root cause. Red marks a
-   broken pod. The CLI's report (in the Report tab) keeps its own look. */
+/* Black all the way, in every theme: light ink, grey for secondary text,
+   and one warm yellow used only behind the key fact, the root cause. Red
+   marks a broken pod. color-scheme: dark also tells the CLI's report in
+   the Report tab to draw itself dark. */
 :root {
-  color-scheme: light dark;
-  --bg: light-dark(#ffffff, #101418);
-  --ink: light-dark(#101418, #eef1f4);
-  --slate: light-dark(#56616c, #9aa5b1);
-  --line: light-dark(#e2e6ea, #262d35);
-  --panel: light-dark(#f3f5f7, #181d23);
-  --hover: light-dark(#eceff2, #1e242b);
+  color-scheme: dark;
+  --bg: #000000;
+  --ink: #f2f4f6;
+  --slate: #98a1ab;
+  --line: #262a30;
+  --panel: #121417;
+  --hover: #1a1d21;
   --yellow: #ffd84a;
   --on-yellow: #101418;
-  --red: light-dark(#c4221a, #ff7a6e);
-  --red-bg: light-dark(#fdeeec, #33191a);
+  --red: #ff6b5e;
+  --red-bg: #2a1210;
   --sans: "Manrope Variable", Manrope, system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: ui-monospace, SFMono-Regular, "Cascadia Mono", Consolas, monospace;
 }
-:root[data-theme="light"] { color-scheme: light; }
-:root[data-theme="dark"] { color-scheme: dark; }
 
 * { box-sizing: border-box; min-width: 0; }
 html, body, #root { height: 100%; }
@@ -33,6 +32,34 @@ h1, h2, h3, p { margin: 0; }
 button, input { font: inherit; color: inherit; }
 code { font-family: var(--mono); font-size: 0.86em; background: var(--panel); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+/* Hidden on screen, still read by screen readers and reachable by keyboard. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+/* The skip link appears only when it has keyboard focus. */
+.skip {
+  position: absolute;
+  left: 12px;
+  top: -60px;
+  z-index: 10;
+  padding: 10px 16px;
+  border-radius: 8px;
+  background: var(--yellow);
+  color: var(--on-yellow);
+  font-weight: 700;
+  text-decoration: none;
+}
+.skip:focus { top: 10px; }
+main:focus { outline: none; }
 
 /* Top bar */
 .top {
@@ -53,7 +80,8 @@ code { font-family: var(--mono); font-size: 0.86em; background: var(--panel); pa
 
 /* Layout */
 .layout { display: grid; grid-template-columns: 320px minmax(0, 1fr); min-height: 0; }
-aside {
+
+.side {
   border-right: 1px solid var(--line);
   overflow: auto;
   overflow-x: hidden;
@@ -62,7 +90,8 @@ aside {
   flex-direction: column;
   gap: 28px;
 }
-aside h2 {
+
+.side h2 {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -167,7 +196,7 @@ main { overflow: auto; padding: clamp(20px, 3vw, 40px) max(clamp(16px, 3vw, 44px
 
 /* The chain, drawn as steps from what you see to where it ends. */
 .chains { display: flex; flex-direction: column; gap: 14px; margin-top: 28px; }
-.chain { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 28px; }
+.chain { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 28px; }
 .step {
   position: relative;
   padding: 16px 18px;
@@ -175,7 +204,7 @@ main { overflow: auto; padding: clamp(20px, 3vw, 40px) max(clamp(16px, 3vw, 44px
   background: var(--panel);
 }
 .step + .step::before {
-  content: "→";
+  content: "→" / "";
   position: absolute;
   left: -22px;
   top: 50%;
@@ -221,16 +250,20 @@ main { overflow: auto; padding: clamp(20px, 3vw, 40px) max(clamp(16px, 3vw, 44px
   height: max(480px, calc(100vh - 220px));
   border: 1px solid var(--line);
   border-radius: 12px;
-  background: #fff;
+  background: var(--bg);
+}
+.panel.text {
+  background: var(--panel);
+  border-radius: 12px;
+  overflow: auto;
+  max-height: max(480px, calc(100vh - 220px));
 }
 .panel pre {
   margin: 0;
   padding: 18px;
   font: 13px/1.6 var(--mono);
-  background: var(--panel);
-  border-radius: 12px;
-  overflow: auto;
-  max-height: max(480px, calc(100vh - 220px));
+  width: max-content;
+  min-width: 100%;
 }
 
 .status { display: flex; align-items: center; justify-content: center; gap: 12px; color: var(--slate); margin-top: 12vh; }
@@ -261,11 +294,11 @@ main { overflow: auto; padding: clamp(20px, 3vw, 40px) max(clamp(16px, 3vw, 44px
 
 @media (max-width: 860px) {
   .chain { grid-auto-flow: row; gap: 22px; }
-  .step + .step::before { content: "↓"; left: 18px; top: -20px; transform: none; }
+  .step + .step::before { content: "↓" / ""; left: 18px; top: -20px; transform: none; }
 }
 @media (max-width: 720px) {
   #root { height: auto; min-height: 100%; }
   .layout { grid-template-columns: minmax(0, 1fr); }
-  aside { border-right: 0; border-bottom: 1px solid var(--line); max-height: 52vh; }
+  .side { border-right: 0; border-bottom: 1px solid var(--line); max-height: 52vh; }
   main { overflow: visible; }
 }
