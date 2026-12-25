@@ -38,15 +38,16 @@ func newRootCmd() *cobra.Command {
 		Short: "Trace a failing pod back to its root cause",
 		Example: `  kubectl culprit crash-api                  # the chain, symptom to root cause
   kubectl culprit crash-api -o json          # the diagnosis as JSON
+  kubectl culprit crash-api -o html > report.html     # a page to open in a browser or share
   kubectl culprit crash-api -o snapshot > snap.json   # only collect the evidence
   kubectl culprit --from snap.json           # diagnose a saved snapshot, no cluster needed`,
 		Args:         cobra.MaximumNArgs(1),
 		SilenceUsage: true,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			switch output {
-			case "text", "json", "snapshot":
+			case "text", "json", "html", "snapshot":
 			default:
-				return fmt.Errorf("unknown output %q: use text, json or snapshot", output)
+				return fmt.Errorf("unknown output %q: use text, json, html or snapshot", output)
 			}
 
 			var snap *snapshot.Snapshot
@@ -85,8 +86,11 @@ func newRootCmd() *cobra.Command {
 				return writeJSON(cmd, snap)
 			}
 			d := diagnose.Diagnose(snap)
-			if output == "json" {
+			switch output {
+			case "json":
 				return writeJSON(cmd, d)
+			case "html":
+				return diagnose.RenderHTML(cmd.OutOrStdout(), d, snap)
 			}
 			diagnose.Render(cmd.OutOrStdout(), d)
 			return nil
@@ -95,7 +99,7 @@ func newRootCmd() *cobra.Command {
 
 	configFlags.AddFlags(cmd.Flags())
 	cmd.Flags().DurationVar(&timeout, "connect-timeout", cluster.DefaultTimeout, "how long to wait for the cluster to answer")
-	cmd.Flags().StringVarP(&output, "output", "o", "text", "what to print: text (the chain), json (the diagnosis) or snapshot (the collected evidence)")
+	cmd.Flags().StringVarP(&output, "output", "o", "text", "what to print: text (the chain), json (the diagnosis), html (a report page) or snapshot (the collected evidence)")
 	cmd.Flags().StringVar(&from, "from", "", "diagnose a saved snapshot file instead of a live pod")
 	return cmd
 }
@@ -105,14 +109,11 @@ func readSnapshot(path string) (*snapshot.Snapshot, error) {
 	if err != nil {
 		return nil, err
 	}
-	var snap snapshot.Snapshot
-	if err := json.Unmarshal(b, &snap); err != nil {
-		return nil, fmt.Errorf("%s is not a snapshot: %w", path, err)
+	snap, err := snapshot.Parse(b)
+	if err != nil {
+		return nil, fmt.Errorf("%s is %w", path, err)
 	}
-	if snap.Pod == nil {
-		return nil, fmt.Errorf("%s is not a snapshot: it has no pod", path)
-	}
-	return &snap, nil
+	return snap, nil
 }
 
 func writeJSON(cmd *cobra.Command, v any) error {

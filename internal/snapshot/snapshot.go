@@ -3,10 +3,26 @@
 package snapshot
 
 import (
+	"encoding/json"
+	"errors"
+	"fmt"
 	"time"
 
 	corev1 "k8s.io/api/core/v1"
 )
+
+// Parse reads a snapshot from its JSON form. It fails when b isn't JSON or
+// holds no pod, because then there is nothing to diagnose.
+func Parse(b []byte) (*Snapshot, error) {
+	var snap Snapshot
+	if err := json.Unmarshal(b, &snap); err != nil {
+		return nil, fmt.Errorf("not a snapshot: %w", err)
+	}
+	if snap.Pod == nil {
+		return nil, errors.New("not a snapshot: it has no pod")
+	}
+	return &snap, nil
+}
 
 // Snapshot is everything collected about one pod at one moment.
 type Snapshot struct {
