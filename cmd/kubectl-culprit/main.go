@@ -31,6 +31,7 @@ func newRootCmd() *cobra.Command {
 		timeout = cluster.DefaultTimeout
 		output  string
 		from    string
+		verbose bool
 	)
 
 	cmd := &cobra.Command{
@@ -55,6 +56,9 @@ func newRootCmd() *cobra.Command {
 			case from != "" && len(args) > 0:
 				return errors.New("give a pod name or --from, not both")
 			case from != "":
+				if verbose {
+					fmt.Fprintf(cmd.ErrOrStderr(), "Reading snapshot %q\n", from)
+				}
 				s, err := readSnapshot(from)
 				if err != nil {
 					return err
@@ -63,6 +67,9 @@ func newRootCmd() *cobra.Command {
 			case len(args) == 0:
 				return errors.New("which pod? usage: kubectl culprit POD")
 			default:
+				if verbose {
+					fmt.Fprintf(cmd.ErrOrStderr(), "Connecting to Kubernetes for pod %q\n", args[0])
+				}
 				conn, err := cluster.Connect(configFlags, timeout)
 				if err != nil {
 					return err
@@ -72,6 +79,9 @@ func newRootCmd() *cobra.Command {
 				fmt.Fprintf(cmd.ErrOrStderr(), "connected to %s (%s, Kubernetes %s), namespace %q, pod %q\n",
 					conn.Context, conn.Server, conn.ServerVersion, conn.Namespace, args[0])
 
+				if verbose {
+					fmt.Fprintf(cmd.ErrOrStderr(), "Collecting evidence for %s/%s\n", conn.Namespace, args[0])
+				}
 				snap, err = collect.New(conn.Client).Collect(cmd.Context(), conn.Namespace, args[0])
 				if err != nil {
 					return err
@@ -82,10 +92,21 @@ func newRootCmd() *cobra.Command {
 				}
 			}
 
+			if verbose {
+				fmt.Fprintf(cmd.ErrOrStderr(), "Snapshot for %s/%s: events=%d, nodes=%d, failed reads=%d\n",
+					snap.Namespace, snap.PodName, len(snap.Events), len(snap.Nodes), len(snap.Errors))
+			}
 			if output == "snapshot" {
 				return writeJSON(cmd, snap)
 			}
+
+			if verbose {
+				fmt.Fprintf(cmd.ErrOrStderr(), "Diagnosing %s/%s\n", snap.Namespace, snap.PodName)
+			}
 			d := diagnose.Diagnose(snap)
+			if verbose {
+				fmt.Fprintf(cmd.ErrOrStderr(), "Diagnosis complete: findings=%d, root causes=%d\n", len(d.Findings), len(d.RootCauses))
+			}
 			switch output {
 			case "json":
 				return writeJSON(cmd, d)
@@ -98,6 +119,7 @@ func newRootCmd() *cobra.Command {
 	}
 
 	configFlags.AddFlags(cmd.Flags())
+	cmd.Flags().BoolVarP(&verbose, "verbose", "v", false, "Show detailed progress on stderr")
 	cmd.Flags().DurationVar(&timeout, "connect-timeout", cluster.DefaultTimeout, "how long to wait for the cluster to answer")
 	cmd.Flags().StringVarP(&output, "output", "o", "text", "what to print: text (the chain), json (the diagnosis), html (a report page) or snapshot (the collected evidence)")
 	cmd.Flags().StringVar(&from, "from", "", "diagnose a saved snapshot file instead of a live pod")
