@@ -53,6 +53,7 @@ Vite serves the page and sends `/api` to port 8080.
 
 | Document | Description |
 |---|---|
+| [Architecture walkthrough](docs/architecture.md) | Follow one pod from raw evidence to a diagnosis, then try an offline experiment |
 | [Collect requirements](docs/collect-requirements.md) | What the collect step gathers, and its rules |
 | [Diagnose requirements](docs/diagnose-requirements.md) | The finding format and the rules that follow each chain |
 | [Broken pods evidence](broken-pods-evidence.md) | How to prove each test pod's failure by hand |
