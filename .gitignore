@@ -1,0 +1,11 @@
+# Local Go builds
+/culprit-ui
+/culprit-ui.exe
+/kubectl-culprit
+/kubectl-culprit.exe
+/bin/
+
+# Local test and task output
+/coverage.out
+/coverage.html
+/.task/
