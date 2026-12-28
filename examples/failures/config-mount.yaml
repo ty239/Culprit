@@ -1,0 +1,22 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: config-mount
+spec:
+  automountServiceAccountToken: false
+  containers:
+    - name: app
+      image: python:3.12-slim
+      command: ["python", "-m", "http.server", "8000", "--directory", "/tmp"]
+      resources:
+        limits:
+          cpu: 100m
+          memory: 64Mi
+      volumeMounts:
+        - name: settings
+          mountPath: /etc/settings
+          readOnly: true
+  volumes:
+    - name: settings
+      configMap:
+        name: culprit-missing-settings
