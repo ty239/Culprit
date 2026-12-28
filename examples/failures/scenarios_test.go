@@ -7,11 +7,13 @@ import (
 	"testing"
 
 	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/serializer"
 	"k8s.io/client-go/kubernetes/fake"
 	"k8s.io/client-go/kubernetes/scheme"
+	clienttesting "k8s.io/client-go/testing"
 
 	"github.com/culprit/culprit/internal/collect"
 	"github.com/culprit/culprit/internal/diagnose"
@@ -62,6 +64,23 @@ func scenario(t *testing.T, name, state string) *fake.Clientset {
 		objects = append(objects, obj)
 	}
 	return fake.NewSimpleClientset(objects...)
+}
+
+func TestConfigKeyAccessDenied(t *testing.T) {
+	client := scenario(t, "config-key", "CreateContainerConfigError")
+	client.PrependReactor("get", "configmaps", func(a clienttesting.Action) (bool, runtime.Object, error) {
+		name := a.(clienttesting.GetAction).GetName()
+		return true, nil, apierrors.NewForbidden(a.GetResource().GroupResource(), name, nil)
+	})
+	snap, err := collect.New(client).Collect(t.Context(), "lab", "config-key")
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := diagnose.Diagnose(snap)
+	if len(d.Incomplete) != 1 || !strings.Contains(d.Incomplete[0], "access denied") ||
+		len(d.RootCauses) != 0 || len(d.Findings) != 1 || d.Findings[0].Kind != diagnose.Symptom {
+		t.Fatalf("denied reads should leave the cause unknown: %s", d)
+	}
 }
 
 func TestFailureExamples(t *testing.T) {
