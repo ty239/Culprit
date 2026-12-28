@@ -56,4 +56,5 @@ Vite serves the page and sends `/api` to port 8080.
 | [Collect requirements](docs/collect-requirements.md) | What the collect step gathers, and its rules |
 | [Diagnose requirements](docs/diagnose-requirements.md) | The finding format and the rules that follow each chain |
 | [Broken pods evidence](broken-pods-evidence.md) | How to prove each test pod's failure by hand |
+| [More failure examples](examples/failures/README.md) | Compare missing keys, failed mounts, missing claims and readiness failures offline or on Kind |
 | [Causal chain diagram](docs/causal-chain.svg) | The `storage-api` diagnosis, from symptom to root cause |
