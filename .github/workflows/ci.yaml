@@ -6,8 +6,24 @@ on:
   pull_request:
     branches:
       - main
-      jobs:
-        tes
+jobs:
+  go-backend-test:
+    runs-on: ubuntu-latest # runs this OS on a server on GitHub
+    steps:
+      - name: Download repo
+        uses: actions/checkout@v4
+      - name: Golang setup
+        uses: actions/setup-go@v7  #pushes the code on this repo the machine on github
+        with:
+          go-version: '1.26.3'
+      - name: golang-tests
+        run: go test ./...
+
+
+            
+
+
+
 
 
 
