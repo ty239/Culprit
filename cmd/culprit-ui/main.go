@@ -24,7 +24,9 @@ func main() {
 }
 
 func newRootCmd() *cobra.Command {
+
 	// The same cluster flags as kubectl: --kubeconfig, --context, -n, ...
+
 	configFlags := genericclioptions.NewConfigFlags(true)
 	var (
 		port      int
