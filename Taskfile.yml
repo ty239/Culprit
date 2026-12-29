@@ -1,0 +1,35 @@
+version: '3'
+
+tasks:
+  default:
+    cmds:
+      - task --list
+
+  demo:
+    desc: Diagnose the saved storage example offline
+    cmds:
+      - go run ./cmd/kubectl-culprit --from internal/diagnose/testdata/storage-api.json
+
+  backend:
+    desc: Serve the local API and embedded UI on port 8080
+    cmds:
+      - go run ./cmd/culprit-ui
+
+  frontend:
+    desc: Start Vite with hot reload (run task backend separately)
+    dir: web
+    cmds:
+      - npm run dev
+
+  test:
+    desc: Run Go tests and frontend checks
+    cmds:
+      - go test ./...
+      - npm --prefix web run typecheck
+      - npm --prefix web run lint
+
+  build:
+    desc: Rebuild the tracked web assets and compile both commands into bin
+    cmds:
+      - npm --prefix web run build
+      - go build -o ./bin/ ./cmd/kubectl-culprit ./cmd/culprit-ui

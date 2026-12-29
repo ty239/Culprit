@@ -1,0 +1,11 @@
+# Create a separate lab with a dedicated kubeconfig from the repo root
+# New-Item -ItemType Directory -Force ./bin
+# kind create cluster --name culprit-lab --config kind.yaml --kubeconfig ./bin/culprit-lab.config
+# kubectl --kubeconfig ./bin/culprit-lab.config get nodes
+# kind delete cluster --name culprit-lab --kubeconfig ./bin/culprit-lab.config
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+nodes:
+  - role: control-plane
+  - role: worker
+  - role: worker
