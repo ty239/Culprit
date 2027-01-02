@@ -9,8 +9,10 @@ package cluster
 import (
 	"errors"
 	"fmt"
+	"net"
 	"time"
 
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/version"
 	"k8s.io/cli-runtime/pkg/genericclioptions"
 	"k8s.io/client-go/discovery"
@@ -39,7 +41,7 @@ func Connect(flags *genericclioptions.ConfigFlags, timeout time.Duration) (*Conn
 
 	raw, err := loader.RawConfig()
 	if err != nil {
-		return nil, fmt.Errorf("read kubeconfig: %w", err)
+		return nil, fmt.Errorf("cannot read Kubernetes configuration. Check the kubeconfig path and file permissions: %w", err)
 	}
 	contextName := raw.CurrentContext
 	if flags.Context != nil && *flags.Context != "" {
@@ -74,8 +76,17 @@ func Connect(flags *genericclioptions.ConfigFlags, timeout time.Duration) (*Conn
 	}
 	info, err := checkConnection(pinger)
 	if err != nil {
-		return nil, fmt.Errorf("cluster %q at %s did not answer within %s (is it running?): %w",
-			contextName, cfg.Host, timeout, err)
+		var networkErr net.Error
+		switch {
+		case apierrors.IsUnauthorized(err):
+			return nil, fmt.Errorf("Kubernetes rejected the credentials for context %q. Refresh your login or check your kubeconfig: %w", contextName, err)
+		case apierrors.IsForbidden(err):
+			return nil, fmt.Errorf("Kubernetes denied access to /version for context %q. Check permission with kubectl auth can-i get /version: %w", contextName, err)
+		case errors.As(err, &networkErr) && networkErr.Timeout():
+			return nil, fmt.Errorf("cluster %q at %s did not answer within %s. Check network access and the API server address: %w", contextName, cfg.Host, timeout, err)
+		default:
+			return nil, fmt.Errorf("cannot check the Kubernetes version for context %q at %s. Verify the context and cluster status: %w", contextName, cfg.Host, err)
+		}
 	}
 
 	return &Connection{

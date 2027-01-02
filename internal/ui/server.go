@@ -233,7 +233,7 @@ func (s *Server) collect(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if req.Pod == "" {
-		writeError(w, http.StatusBadRequest, errors.New("which pod? the request names none"))
+		writeError(w, http.StatusBadRequest, errors.New("select a pod or enter its name before starting a diagnosis"))
 		return
 	}
 	conn, err := s.Connect()
@@ -324,7 +324,7 @@ func (s *Server) diagnoseFile(w http.ResponseWriter, r *http.Request) {
 	}
 	snap, err := snapshot.Parse(b)
 	if err != nil {
-		writeError(w, http.StatusUnprocessableEntity, fmt.Errorf("this file is %w", err))
+		writeError(w, http.StatusUnprocessableEntity, fmt.Errorf("cannot diagnose this file: %w", err))
 		return
 	}
 	label := r.URL.Query().Get("name")
@@ -350,7 +350,7 @@ func readSnapshot(path string) (*snapshot.Snapshot, error) {
 	}
 	snap, err := snapshot.Parse(b)
 	if err != nil {
-		return nil, fmt.Errorf("%s is %w", filepath.Base(path), err)
+		return nil, fmt.Errorf("%s: %w", filepath.Base(path), err)
 	}
 	return snap, nil
 }

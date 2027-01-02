@@ -46,9 +46,11 @@ func (c *Collector) Collect(ctx context.Context, ns, name string) (*snapshot.Sna
 	pod, err := c.Client.CoreV1().Pods(ns).Get(ctx, name, metav1.GetOptions{})
 	switch {
 	case apierrors.IsNotFound(err):
-		return nil, fmt.Errorf("pod %q not found in namespace %q", name, ns)
+		return nil, fmt.Errorf("pod %q not found in namespace %q. Check the name and namespace with kubectl get pods -n %q", name, ns, ns)
 	case apierrors.IsForbidden(err):
-		return nil, fmt.Errorf("not allowed to read pod %q in namespace %q: %w", name, ns, err)
+		return nil, fmt.Errorf("cannot read pod %q in namespace %q. Check access with kubectl auth can-i get pods/%q -n %q: %w", name, ns, name, ns, err)
+	case apierrors.IsUnauthorized(err):
+		return nil, fmt.Errorf("Kubernetes rejected your credentials while reading pod %q in namespace %q. Refresh your login or check your kubeconfig: %w", name, ns, err)
 	case err != nil:
 		return nil, fmt.Errorf("get pod %s/%s: %w", ns, name, err)
 	}
