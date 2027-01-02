@@ -16,10 +16,10 @@ import (
 func Parse(b []byte) (*Snapshot, error) {
 	var snap Snapshot
 	if err := json.Unmarshal(b, &snap); err != nil {
-		return nil, fmt.Errorf("not a snapshot: %w", err)
+		return nil, fmt.Errorf("not a valid Culprit snapshot. Use the JSON file saved with -o snapshot: %w", err)
 	}
 	if snap.Pod == nil {
-		return nil, errors.New("not a snapshot: it has no pod")
+		return nil, errors.New("missing pod data. Save a snapshot with kubectl culprit POD -o snapshot > snap.json")
 	}
 	return &snap, nil
 }

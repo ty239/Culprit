@@ -130,6 +130,24 @@ func TestConnectClusterDown(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected an error for a stopped cluster, got nil")
 	}
+	if strings.Contains(err.Error(), "did not answer within") {
+		t.Errorf("connection refusal reported as timeout: %v", err)
+	}
+}
+
+func TestConnectAccessErrors(t *testing.T) {
+	for code, hint := range map[int]string{401: "Refresh your login", 403: "kubectl auth can-i get /version"} {
+		t.Run(http.StatusText(code), func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				http.Error(w, http.StatusText(code), code)
+			}))
+			defer srv.Close()
+			_, err := Connect(flagsFor(writeKubeconfig(t, srv.URL, "default")), time.Second)
+			if err == nil || !strings.Contains(err.Error(), hint) || !strings.Contains(err.Error(), "test-ctx") {
+				t.Fatalf("expected context and %q for HTTP %d, got %v", hint, code, err)
+			}
+		})
+	}
 }
 
 func TestConnectMissingKubeconfig(t *testing.T) {

@@ -16,6 +16,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/client-go/kubernetes/fake"
+	clienttesting "k8s.io/client-go/testing"
 	"sigs.k8s.io/yaml"
 
 	"github.com/culprit/culprit/internal/snapshot"
@@ -230,11 +231,30 @@ func TestCollect_PendingAPI(t *testing.T) {
 func TestCollect_PodNotFound(t *testing.T) {
 	c := New(fake.NewSimpleClientset())
 	snap, err := c.Collect(context.Background(), ns, "nope")
-	if err == nil || !strings.Contains(err.Error(), "not found") {
+	if err == nil || !strings.Contains(err.Error(), "not found") || !strings.Contains(err.Error(), "kubectl get pods") {
 		t.Fatalf("err = %v, want a not-found error", err)
 	}
 	if snap != nil {
 		t.Error("snapshot should be nil when the pod can't be read")
+	}
+}
+
+func TestPodAccessHints(t *testing.T) {
+	for _, tc := range []struct {
+		err  error
+		hint string
+	}{
+		{apierrors.NewForbidden(schema.GroupResource{Resource: "pods"}, "api", errors.New("denied")), "kubectl auth can-i get"},
+		{apierrors.NewUnauthorized("expired"), "Refresh your login"},
+	} {
+		client := fake.NewSimpleClientset()
+		client.PrependReactor("get", "pods", func(clienttesting.Action) (bool, runtime.Object, error) {
+			return true, nil, tc.err
+		})
+		_, err := New(client).Collect(t.Context(), ns, "api")
+		if !errors.Is(err, tc.err) || !strings.Contains(err.Error(), tc.hint) {
+			t.Errorf("expected %q and wrapped API error, got %v", tc.hint, err)
+		}
 	}
 }
 

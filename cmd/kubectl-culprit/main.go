@@ -53,7 +53,7 @@ func newRootCmd() *cobra.Command {
 			var snap *snapshot.Snapshot
 			switch {
 			case from != "" && len(args) > 0:
-				return errors.New("give a pod name or --from, not both")
+				return errors.New("choose one input. Remove --from to inspect a live pod or omit the pod name to read a snapshot")
 			case from != "":
 				s, err := readSnapshot(from)
 				if err != nil {
@@ -61,7 +61,7 @@ func newRootCmd() *cobra.Command {
 				}
 				snap = s
 			case len(args) == 0:
-				return errors.New("which pod? usage: kubectl culprit POD")
+				return errors.New("missing input. Run kubectl culprit POD for a live pod or kubectl culprit --from FILE for a saved snapshot")
 			default:
 				conn, err := cluster.Connect(configFlags, timeout)
 				if err != nil {
@@ -107,11 +107,14 @@ func newRootCmd() *cobra.Command {
 func readSnapshot(path string) (*snapshot.Snapshot, error) {
 	b, err := os.ReadFile(path)
 	if err != nil {
-		return nil, err
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, fmt.Errorf("snapshot file not found. Check the path after --from: %w", err)
+		}
+		return nil, fmt.Errorf("cannot read snapshot. Check that --from points to a readable file: %w", err)
 	}
 	snap, err := snapshot.Parse(b)
 	if err != nil {
-		return nil, fmt.Errorf("%s is %w", path, err)
+		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 	return snap, nil
 }
